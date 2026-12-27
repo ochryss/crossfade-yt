@@ -176,7 +176,7 @@ class YTMusicCrossfader {
         if (this.isCrossfading || !this.isInitialized) return;
 
         const remainingTime = this.getTimeRemaining();
-        if (remainingTime !== null && remainingTime <= this.crossfadeDuration) {
+        if (remainingTime !== null && remainingTime <= this.crossfadeDuration && !this.currentTrack.element?.paused) {
             this.beginCrossfade();
         }
     }

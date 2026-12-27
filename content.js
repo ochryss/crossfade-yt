@@ -12,18 +12,37 @@ class YTMusicCrossfader {
         this.isInitialized = false;
         this.isCrossfading = false;
 
+        this.fadeOutTimeoutID = 0;
+
         console.log('[Crossfader] Initializing...');
         this.setupCrossfader();
     }
 
     async setupCrossfader() {
         while (!document.querySelector("video")) {
-            console.log("%c[Crossfader] Waiting for VideoElement...", "color: white; background-color: black; font-size: 1.5em")
             await new Promise((resolve) => setTimeout(resolve, 1000));
         }
         
         if (this.isInitialized) return;
         this.initializeAudio();
+    }
+
+    setupEvents(videoElement) {
+        videoElement.addEventListener('play', () => {
+            console.log('[Crossfader] New track started, resetting state');
+            this.isCrossfading = false;
+            this.resetGain(1);
+
+            clearTimeout(this.fadeOutTimeoutID);
+        });
+
+        videoElement.addEventListener('seeked', (event) => {
+            console.log("[Crossfader] Video timer changed, resetting state")
+            this.isCrossfading = false;
+            this.resetGain(1);
+
+            clearTimeout(this.fadeOutTimeoutID);
+        })
     }
 
     async initializeAudio() {
@@ -35,11 +54,7 @@ class YTMusicCrossfader {
 
             this.currentTrack = this.createTrack(videoElement);
 
-            videoElement.addEventListener('play', () => {
-                console.log('[Crossfader] New track started, resetting state');
-                this.isCrossfading = false;
-                this.resetGain(1);
-            });
+            this.setupEvents(videoElement);
 
             this.isInitialized = true;
             console.log('[Crossfader] Audio initialized');
@@ -72,6 +87,7 @@ class YTMusicCrossfader {
         }
     }
 
+    // Create a new gain value to avoid any residual fade-out effect
     resetGain(value) {
         // Safely disconnects the previous gain (So that it doesn't get bassboosted lol)
         this.currentTrack.gain.disconnect();
@@ -113,9 +129,8 @@ class YTMusicCrossfader {
             this.currentTrack.gain.gain.linearRampToValueAtTime(0, fadeOutEndTime);
 
             // Wait for the fade-out to complete before starting the next track
-            setTimeout(async () => {
-                // Step out if the music was swapped during fadeOut
-                if (!this.isCrossfading) return;
+            this.fadeOutTimeoutID = setTimeout(async () => {
+                if (!this.isCrossfading) return; // Step out if the music was swapped during fadeOut
 
                 console.log('[Crossfader] Fade-out complete, triggering next track');
                 await this.prepareAndFadeInNextTrack(fadeInDuration);
@@ -143,7 +158,7 @@ class YTMusicCrossfader {
                 // Alert about the delay every 10 attempts
                 if (attempts % 10 == 0) {
                     console.log(
-                        `%c[Crossfader] Waiting for VideoElement (Elapsed ${this.fadeInMSPerAttempt*(attempts-1)}ms)`,
+                        `%c[Crossfader] Waiting for VideoElement (Elapsed ${this.fadeInMSPerAttempt*(attempts)}ms)`,
                         "color: orange; font-size: 1rem"
                     );
                 }
@@ -188,14 +203,4 @@ class YTMusicCrossfader {
     }
 }
 
-// Initialize the extension
-const initializeExtension = () => {
-    const videoElement = document.querySelector('video');
-    if (videoElement) {
-        new YTMusicCrossfader();
-    } else {
-        setTimeout(initializeExtension, 1000);
-    }
-};
-
-initializeExtension();
+new YTMusicCrossfader();

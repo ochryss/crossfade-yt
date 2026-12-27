@@ -1,6 +1,10 @@
+const NextButtonQuery = `[client-ve-type="36841"] button`
+
 class YTMusicCrossfader {
     constructor() {
         this.crossfadeDuration = 10; // Total crossfade duration (in seconds)
+        this.fadeInMaxAttempts = 30;
+
         this.audioContext = null;
         this.currentTrack = null;
         this.isInitialized = false;
@@ -10,16 +14,14 @@ class YTMusicCrossfader {
         this.setupCrossfader();
     }
 
-    setupCrossfader() {
-        document.addEventListener(
-            'click',
-            () => {
-                if (!this.isInitialized) {
-                    this.initializeAudio();
-                }
-            },
-            { once: true }
-        );
+    async setupCrossfader() {
+        while (!document.querySelector("video")) {
+            console.log("%c[Crossfader] Waiting for VideoElement...", "color: white; background-color: black; font-size: 1.5em")
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        
+        if (this.isInitialized) return;
+        this.initializeAudio();
     }
 
     async initializeAudio() {
@@ -34,7 +36,7 @@ class YTMusicCrossfader {
             videoElement.addEventListener('play', () => {
                 console.log('[Crossfader] New track started, resetting state');
                 this.isCrossfading = false;
-                this.resetGain(this.currentTrack.gain, 1);
+                this.resetGain(1);
             });
 
             this.isInitialized = true;
@@ -68,8 +70,19 @@ class YTMusicCrossfader {
         }
     }
 
-    resetGain(gainNode, value) {
-        gainNode.gain.setValueAtTime(value, this.audioContext.currentTime);
+    resetGain(value) {
+        // Safely disconnects the previous gain (So that it doesn't get bassboosted lol)
+        this.currentTrack.gain.disconnect();
+        this.currentTrack.source.disconnect(this.currentTrack.gain);
+        
+        const newGain = this.audioContext.createGain();
+        
+        this.currentTrack.source.connect(newGain);
+        newGain.connect(this.audioContext.destination);
+
+        newGain.gain.setValueAtTime(value, this.audioContext.currentTime);
+
+        this.currentTrack.gain = newGain;
     }
 
     getTimeRemaining() {
@@ -99,6 +112,9 @@ class YTMusicCrossfader {
 
             // Wait for the fade-out to complete before starting the next track
             setTimeout(async () => {
+                // Step out if the music was swapped during fadeOut
+                if (!this.isCrossfading) return;
+
                 console.log('[Crossfader] Fade-out complete, triggering next track');
                 await this.prepareAndFadeInNextTrack(fadeInDuration);
             }, fadeOutDuration * 1000);
@@ -110,7 +126,7 @@ class YTMusicCrossfader {
 
     async prepareAndFadeInNextTrack(fadeInDuration) {
         try {
-            const nextButton = document.querySelector('ytmusic-player-bar .next-button');
+            const nextButton = document.querySelector(NextButtonQuery);
             if (!nextButton) throw new Error('Next button not found');
 
             // Trigger the next track
@@ -118,8 +134,18 @@ class YTMusicCrossfader {
             console.log('[Crossfader] Next track triggered');
 
             // Wait for the new video element to load
-            await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second for the new video to load
+            var attempts = 0;
+            while (document.querySelector('video')?.audioTracks[0]?.id == undefined) {
+                if (++attempts > this.fadeInMaxAttempts) break;
+                
+                // Alert about the delay every 10 attempts
+                if (attempts % 10 == 0) {
+                    console.log(`%c[Crossfader] Waiting for VideoElement (Attempt ${attempts}/${this.fadeInMaxAttempts})`, "color: orange; font-size: 1rem");
+                }
 
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+            
             const videoElement = document.querySelector('video');
             if (!videoElement) throw new Error('New video element not found');
 

@@ -40,7 +40,7 @@ class YTMusicCrossfader {
             console.log("[Crossfader] Video timer changed, resetting state")
             this.isCrossfading = false;
             this.resetGain(1);
-
+            
             clearTimeout(this.fadeOutTimeoutID);
         })
     }
@@ -110,15 +110,15 @@ class YTMusicCrossfader {
         return video.duration - video.currentTime;
     }
 
-    async beginCrossfade() {
+    async beginCrossfade(fadeDuration) {
         if (this.isCrossfading) return;
 
         console.log('[Crossfader] Starting crossfade');
         this.isCrossfading = true;
 
         try {
-            const fadeOutDuration = this.crossfadeDuration * 2 / 3; // Longer fade-out for smoother transition
-            const fadeInDuration = this.crossfadeDuration / 3; // Shorter fade-in for quick transition
+            const fadeOutDuration = fadeDuration * 2 / 3; // Longer fade-out for smoother transition
+            const fadeInDuration = fadeDuration / 3; // Shorter fade-in for quick transition
 
             const fadeOutStartTime = this.audioContext.currentTime;
             const fadeOutEndTime = fadeOutStartTime + fadeOutDuration;
@@ -192,7 +192,8 @@ class YTMusicCrossfader {
 
         const remainingTime = this.getTimeRemaining();
         if (remainingTime !== null && remainingTime <= this.crossfadeDuration && !this.currentTrack.element?.paused) {
-            this.beginCrossfade();
+            // User may have advanced the music further than expected
+            this.beginCrossfade(remainingTime);
         }
     }
 

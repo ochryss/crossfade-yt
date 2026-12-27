@@ -12,7 +12,7 @@ class YTMusicCrossfader {
         this.isInitialized = false;
         this.isCrossfading = false;
 
-        this.fadeOutTimeoutID = 0;
+        this.fadeInTimeoutID = 0;
 
         console.log('[Crossfader] Initializing...');
         this.setupCrossfader();
@@ -33,7 +33,7 @@ class YTMusicCrossfader {
             this.isCrossfading = false;
             this.resetGain(1);
 
-            clearTimeout(this.fadeOutTimeoutID);
+            clearTimeout(this.fadeInTimeoutID);
         });
 
         videoElement.addEventListener('seeked', (event) => {
@@ -41,7 +41,7 @@ class YTMusicCrossfader {
             this.isCrossfading = false;
             this.resetGain(1);
             
-            clearTimeout(this.fadeOutTimeoutID);
+            clearTimeout(this.fadeInTimeoutID);
         })
     }
 
@@ -129,7 +129,8 @@ class YTMusicCrossfader {
             this.currentTrack.gain.gain.linearRampToValueAtTime(0, fadeOutEndTime);
 
             // Wait for the fade-out to complete before starting the next track
-            this.fadeOutTimeoutID = setTimeout(async () => {
+            if (this.fadeInTimeoutID) clearTimeout(this.fadeInTimeoutID)
+            this.fadeInTimeoutID = setTimeout(async () => {
                 if (!this.isCrossfading) return; // Step out if the music was swapped during fadeOut
 
                 console.log('[Crossfader] Fade-out complete, triggering next track');

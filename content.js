@@ -3,7 +3,9 @@ const NextButtonQuery = `[client-ve-type="36841"] button`
 class YTMusicCrossfader {
     constructor() {
         this.crossfadeDuration = 10; // Total crossfade duration (in seconds)
-        this.fadeInMaxAttempts = 30;
+
+        this.fadeInMSPerAttempt = 10; // How much fade-in will wait between attempts (in milliseconds)
+        this.fadeInMaxAttempts = 100; // Amount of attempts before giving up
 
         this.audioContext = null;
         this.currentTrack = null;
@@ -140,10 +142,13 @@ class YTMusicCrossfader {
                 
                 // Alert about the delay every 10 attempts
                 if (attempts % 10 == 0) {
-                    console.log(`%c[Crossfader] Waiting for VideoElement (Attempt ${attempts}/${this.fadeInMaxAttempts})`, "color: orange; font-size: 1rem");
+                    console.log(
+                        `%c[Crossfader] Waiting for VideoElement (Elapsed ${this.fadeInMSPerAttempt*(attempts-1)}ms)`,
+                        "color: orange; font-size: 1rem"
+                    );
                 }
 
-                await new Promise((resolve) => setTimeout(resolve, 10));
+                await new Promise((resolve) => setTimeout(resolve, this.fadeInMSPerAttempt));
             }
             
             const videoElement = document.querySelector('video');

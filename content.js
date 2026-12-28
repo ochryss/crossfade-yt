@@ -131,7 +131,7 @@ class YTMusicCrossfader {
             // Wait for the fade-out to complete before starting the next track
             if (this.fadeInTimeoutID) clearTimeout(this.fadeInTimeoutID)
             this.fadeInTimeoutID = setTimeout(async () => {
-                if (!this.isCrossfading) return; // Step out if the music was swapped during fadeOut
+                if (!this.isCrossfading || this.currentTrack.element?.paused) return; // Step out if the music was swapped during fadeOut
 
                 console.log('[Crossfader] Fade-out complete, triggering next track');
                 await this.prepareAndFadeInNextTrack(fadeInDuration);
